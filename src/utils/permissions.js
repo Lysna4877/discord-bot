@@ -22,4 +22,15 @@ function isPrivileged(member) {
   );
 }
 
-module.exports = { isPrivileged };
+/**
+ * Kiểm tra chính BOT có quyền Administrator trong guild hay không.
+ * (hoặc là chủ server). Bắt buộc cho các lệnh điều hành: ban/tempban/unban/lock/unlock/channel-perms.
+ */
+function botHasAdmin(guild) {
+  const me = guild.members.me;
+  if (!me) return false;
+  if (guild.ownerId === me.id) return true;
+  return me.permissions.has(PermissionFlagsBits.Administrator);
+}
+
+module.exports = { isPrivileged, botHasAdmin };

@@ -4,7 +4,7 @@ const {
   MessageFlags,
   ChannelType,
 } = require('discord.js');
-const { isPrivileged } = require('../utils/permissions');
+const { isPrivileged, botHasAdmin } = require('../utils/permissions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -24,6 +24,13 @@ module.exports = {
     if (!isPrivileged(interaction.member)) {
       return interaction.reply({
         content: 'Bạn không có quyền dùng lệnh này (cần role admin được cấu hình hoặc quyền Administrator).',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    if (!botHasAdmin(interaction.guild)) {
+      return interaction.reply({
+        content: 'Bot cần quyền **Administrator** trên server này để thực hiện lệnh lock. Hãy cấp quyền Administrator cho bot trước.',
         flags: MessageFlags.Ephemeral,
       });
     }

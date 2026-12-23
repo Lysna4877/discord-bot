@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
-const { isPrivileged } = require('../utils/permissions');
+const { isPrivileged, botHasAdmin } = require('../utils/permissions');
 const { parseDuration, formatDuration } = require('../utils/duration');
 const { add: storeTempban } = require('../utils/tempban-store');
 const { scheduleUnban } = require('../utils/tempban-scheduler');
@@ -30,6 +30,13 @@ module.exports = {
     if (!isPrivileged(interaction.member)) {
       return interaction.reply({
         content: 'Bạn không có quyền dùng lệnh này (cần role admin được cấu hình hoặc quyền Administrator).',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    if (!botHasAdmin(interaction.guild)) {
+      return interaction.reply({
+        content: 'Bot cần quyền **Administrator** trên server này để thực hiện lệnh tempban. Hãy cấp quyền Administrator cho bot trước.',
         flags: MessageFlags.Ephemeral,
       });
     }

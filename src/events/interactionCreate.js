@@ -3,7 +3,7 @@ const { Events, MessageFlags } = require('discord.js');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
-    if (!interaction.isChatInputCommand()) return;
+    if (!interaction.isChatInputCommand() && !interaction.isAutocomplete()) return;
 
     const command = interaction.client.commands.get(interaction.commandName);
     if (!command) {
@@ -12,6 +12,13 @@ module.exports = {
     }
 
     try {
+      if (interaction.isAutocomplete()) {
+        if (typeof command.autocomplete === 'function') {
+          await command.autocomplete(interaction);
+        }
+        return;
+      }
+
       await command.execute(interaction);
     } catch (error) {
       console.error(`Lỗi khi thực thi /${interaction.commandName}:`, error);
