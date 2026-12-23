@@ -1,0 +1,122 @@
+# Discord Game Bot
+
+Bot Discord (Node.js + discord.js v14) gồm các chức năng:
+
+- **Chào mừng bằng DM** khi có thành viên mới vào server.
+- **Auto-role**: tự gán role cho thành viên mới (cấu hình bằng ID role).
+- **/ban**: ban vĩnh viễn (chỉ admin).
+- **/tempban**: ban tạm thời, tự gỡ ban khi hết hạn (chỉ admin).
+- **/lock** / **/unlock**: khoá/mở khoá kênh text hoặc voice (chỉ admin).
+
+## 1) Yêu cầu
+
+- Node.js **18.17+** (khuyến nghị 20+)
+- Một Discord bot application (token)
+
+## 2) Tạo bot & lấy token
+
+1. Vào <https://discord.com/developers/applications> → **New Application**.
+2. Vào mục **Bot** → **Reset Token** → copy token.
+3. Bật **Privileged Gateway Intents** (trong trang Bot):
+   - **SERVER MEMBERS INTENT** ✅ (bắt buộc cho welcome DM + auto-role)
+   - (Không cần Message Content Intent cho bot này)
+4. Mời bot vào server:
+   - **OAuth2 → URL Generator**
+   - Scopes: `bot`, `applications.commands`
+   - Bot permissions tối thiểu: `Manage Roles`, `Ban Members`, `Manage Channels`, `Send Messages`, `Embed Links`, `View Channels`
+   - Mở URL tạo ra để mời bot.
+
+> Lưu ý: role của bot phải **cao hơn** role auto-role bạn muốn gán, và bot cần quyền tương ứng.
+
+## 3) Cài đặt
+
+```bash
+npm install
+```
+
+Tạo file `.env` từ mẫu:
+
+```bash
+copy .env.example .env
+```
+
+Điền các giá trị trong `.env`:
+
+```env
+DISCORD_TOKEN=...      # Bot token
+CLIENT_ID=...          # Application ID (trang General Information)
+GUILD_ID=...           # (tuỳ chọn) ID server để đăng ký command nhanh khi dev
+
+AUTO_ROLE_ID=...       # ID role tự gán khi member mới vào
+ADMIN_ROLE_ID=...      # ID role được phép dùng /ban /tempban /lock /unlock
+```
+
+**Cách lấy ID (role/channel/guild):** Bật *Developer Mode* trong Discord (Settings → Advanced → Developer Mode), sau đó chuột phải → *Copy ID*.
+
+## 4) Đăng ký slash command
+
+Chạy 1 lần (và mỗi khi bạn thêm/sửa định nghĩa command):
+
+```bash
+npm run deploy:commands
+```
+
+- Nếu có `GUILD_ID`: command xuất hiện gần như ngay lập tức (khuyên dùng khi dev).
+- Nếu bỏ trống `GUILD_ID`: đăng ký global, có thể mất tối đa ~1 giờ để hiện.
+
+## 5) Chạy bot
+
+```bash
+npm start
+```
+
+## 6) Các lệnh
+
+- `/ping` — kiểm tra bot.
+- `/ban user:<@user> reason:<lý do> delete_days:<0-7>` — ban vĩnh viễn.
+- `/tempban user:<@user> duration:<30m|2h|1d|1d2h30m> reason:<lý do>` — ban tạm thời (tối đa 7 ngày). Bot sẽ tự gỡ ban khi hết hạn (kể cả sau khi restart, nhờ lưu vào `data/tempbans.json`).
+- `/lock channel:<#kênh> reason:<lý do>` — khoá kênh text hoặc voice (mặc định kênh hiện tại).
+- `/unlock channel:<#kênh> reason:<lý do>` — mở khoá kênh.
+
+**Quyền dùng lệnh ban/lock:** người thực thi phải có quyền **Administrator** của Discord, hoặc có role trùng `ADMIN_ROLE_ID`.
+
+## 7) Chạy trên VPS (gợi ý)
+
+Dùng process manager như `pm2`:
+
+```bash
+npm install -g pm2
+pm2 start src/index.js --name discord-game-bot
+pm2 save
+pm2 startup
+```
+
+## Cấu trúc thư mục
+
+```text
+src/
+  index.js                 # entrypoint
+  deploy-commands.js       # đăng ký slash command
+  config.js                # đọc .env
+  commands/
+    ping.js
+    ban.js
+    tempban.js
+    lock.js
+    unlock.js
+  events/
+    ready.js
+    interactionCreate.js
+    guildMemberAdd.js      # welcome DM + auto-role
+  utils/
+    permissions.js
+    duration.js
+    tempban-store.js
+    tempban-scheduler.js
+```
+
+## Ghi chú
+
+- **DM chào mừng** có thể thất bại nếu người dùng tắt DM từ server lạ — bot sẽ bỏ qua và ghi log, không crash.
+- **Tempban** lưu vào `data/tempbans.json` để tồn tại qua lần restart. Nếu bạn xoá file này, các lịch gỡ ban đang chờ sẽ mất.
+- Đừng commit file `.env` (đã có trong `.gitignore`).
