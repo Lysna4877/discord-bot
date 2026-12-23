@@ -6,10 +6,12 @@ const config = require('./config');
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers, // welcome DM + auto-role
+    GatewayIntentBits.GuildMembers, // welcome DM + auto-role + audit ra/vào
     GatewayIntentBits.GuildModeration, // ban
+    GatewayIntentBits.GuildMessages, // nhận sự kiện messageDelete/Update/BulkDelete
+    GatewayIntentBits.MessageContent, // đọc nội dung tin nhắn cho audit (cần bật trong Developer Portal)
   ],
-  partials: [Partials.Channel],
+  partials: [Partials.Channel, Partials.Message], // Message: hỗ trợ audit tin nhắn bị xóa (uncached)
 });
 
 client.commands = new Collection();

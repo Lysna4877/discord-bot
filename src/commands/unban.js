@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
 const { remove: removeTempban } = require('../utils/tempban-store');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -79,6 +80,15 @@ module.exports = {
 
       // Dọn lịch tempban (nếu có) để timer không chạy lại
       removeTempban(interaction.guild.id, targetId);
+
+      // Audit: hành động moderation do bot thực hiện
+      auditLog(interaction.guild, 'moderation.unban', {
+        userId: targetId,
+        username: ban.user?.username ?? null,
+        reason,
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
+      });
 
       return interaction.reply({
         content: `✅ Đã gỡ ban **${label}** (${targetId}).\nLý do: ${reason}`,

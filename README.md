@@ -9,6 +9,7 @@ Bot Discord (Node.js + discord.js v14) gồm các chức năng:
 - **/unban**: gỡ ban một người dùng (có gợi ý từ danh sách ban, chỉ admin).
 - **/lock** / **/unlock**: khoá/mở khoá kênh text hoặc voice (chỉ admin).
 - **/channel-perms**: cài đặt permission cho role/@everyone hoặc user riêng trên kênh text & voice (chỉ admin).
+- **Audit log**: ghi lại các sự kiện trong server (xóa/sửa tin nhắn, vào/rời server, đổi role, hành động moderation...) vào `data/audit/` và xem nhanh bằng `/audit`.
 
 ## 1) Yêu cầu
 
@@ -20,8 +21,8 @@ Bot Discord (Node.js + discord.js v14) gồm các chức năng:
 1. Vào <https://discord.com/developers/applications> → **New Application**.
 2. Vào mục **Bot** → **Reset Token** → copy token.
 3. Bật **Privileged Gateway Intents** (trong trang Bot):
-   - **SERVER MEMBERS INTENT** ✅ (bắt buộc cho welcome DM + auto-role)
-   - (Không cần Message Content Intent cho bot này)
+   - **SERVER MEMBERS INTENT** ✅ (bắt buộc cho welcome DM + auto-role + log vào/rời server)
+   - **MESSAGE CONTENT INTENT** ✅ (bắt buộc để audit log ghi nội dung tin nhắn bị xóa/sửa)
 4. Mời bot vào server:
    - **OAuth2 → URL Generator**
    - Scopes: `bot`, `applications.commands`
@@ -49,6 +50,8 @@ copy .env.example .env
 DISCORD_TOKEN=...      # Bot token
 CLIENT_ID=...          # Application ID (trang General Information)
 GUILD_ID=...           # (tuỳ chọn) ID server để đăng ký command nhanh khi dev
+                       # Hỗ trợ nhiều ID phân tách bằng dấu phẩy: "id1,id2"
+                       # Có thể bỏ trống: bot tự thêm/xoá khi vào/rời server
 
 AUTO_ROLE_ID=...       # ID role tự gán khi member mới vào
 ADMIN_ROLE_ID=...      # ID role được phép dùng /ban /tempban /lock /unlock
@@ -97,8 +100,9 @@ npm start
   - Voice: `connect`, `speak`, `moderate`, `request_speak`, `priority_speak`, `vad`
 
   Ví dụ: `/channel-perms channel:#voice-chat role:@Member connect:allow speak:allow` hoặc `/channel-perms channel:#general member:@Someone send_messages:deny`.
+- `/audit event:<loại> limit:<1-50>` — xem audit log gần nhất của server (lọc theo loại sự kiện nếu cần). Dữ liệu được ghi vào `data/audit/audit-YYYY-MM-DD.jsonl`.
 
-**Quyền dùng lệnh ban/lock:** người thực thi phải có quyền **Administrator** của Discord, hoặc có role trùng `ADMIN_ROLE_ID`. Ngoài ra, **chính bot cũng phải có quyền Administrator** (hoặc là chủ server) trong guild đó — thiếu quyền thì các lệnh điều hành trả về thông báo ephemeral và bot log `[WARN]` khi khởi động.
+**Quyền dùng lệnh ban/lock/audit:** người thực thi phải có quyền **Administrator** của Discord, hoặc có role trùng `ADMIN_ROLE_ID`. Ngoài ra, **chính bot cũng phải có quyền Administrator** (hoặc là chủ server) trong guild đó — thiếu quyền thì các lệnh điều hành trả về thông báo ephemeral và bot log `[WARN]` khi khởi động.
 
 ## 7) Chạy trên VPS (gợi ý)
 
@@ -119,29 +123,40 @@ src/
   deploy-commands.js       # đăng ký slash command
   config.js                # đọc .env
   commands/
-    ping.js
+    audit.js
     ban.js
+    channel-perms.js
+    lock.js
+    ping.js
     tempban.js
     unban.js
-    lock.js
     unlock.js
-    channel-perms.js
   events/
-    ready.js
-    interactionCreate.js
-    guildMemberAdd.js      # welcome DM + auto-role
     guildCreate.js         # tự ghi GUILD_ID + tự đăng ký command khi vào server mới
+    guildMemberAdd.js      # welcome DM + auto-role
+    guildMemberRemove.js
+    guildMemberUpdate.js
     guildRemove.js         # tự xoá GUILD_ID khi bị gỡ khỏi server
+    interactionCreate.js
+    messageBulkDelete.js
+    messageDelete.js
+    messageUpdate.js
+    ready.js
+    roleUpdate.js
+    userUpdate.js
   utils/
-    permissions.js
+    audit.js
     duration.js
-    tempban-store.js
-    tempban-scheduler.js
     env.js                 # đọc/ghi GUILD_ID trong .env
+    permissions.js
+    tempban-scheduler.js
+    tempban-store.js
 ```
 
 ## Ghi chú
 
 - **DM chào mừng** có thể thất bại nếu người dùng tắt DM từ server lạ — bot sẽ bỏ qua và ghi log, không crash.
 - **Tempban** lưu vào `data/tempbans.json` để tồn tại qua lần restart. Nếu bạn xoá file này, các lịch gỡ ban đang chờ sẽ mất.
+- **Audit log** lưu theo ngày tại `data/audit/audit-YYYY-MM-DD.jsonl` (định dạng JSONL). Không commit thư mục `data/` (đã có trong `.gitignore`).
+- Để audit tin nhắn bị xóa/sửa có nội dung, bot cần intent **MESSAGE CONTENT INTENT** (đã bật ở Developer Portal) và `GuildMessages` + `MessageContent` (đã cấu hình trong code).
 - Đừng commit file `.env` (đã có trong `.gitignore`).

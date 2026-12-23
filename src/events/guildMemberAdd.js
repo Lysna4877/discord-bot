@@ -1,9 +1,21 @@
 const { Events, EmbedBuilder } = require('discord.js');
 const config = require('../config');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   name: Events.GuildMemberAdd,
   async execute(member, client) {
+    // 0) Audit: thành viên vào server
+    if (!member.user?.bot) {
+      auditLog(member.guild, 'member.joined', {
+        userId: member.id,
+        username: member.user.username,
+        accountAge: Math.floor(
+          (Date.now() - member.user.createdTimestamp) / 86_400_000
+        ),
+      });
+    }
+
     // 1) Gửi DM chào mừng
     await sendWelcomeDm(member);
 

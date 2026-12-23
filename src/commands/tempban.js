@@ -3,6 +3,7 @@ const { isPrivileged, botHasAdmin } = require('../utils/permissions');
 const { parseDuration, formatDuration } = require('../utils/duration');
 const { add: storeTempban } = require('../utils/tempban-store');
 const { scheduleUnban } = require('../utils/tempban-scheduler');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -113,6 +114,17 @@ module.exports = {
       };
       storeTempban(entry);
       scheduleUnban(interaction.client, entry);
+
+      // Audit: hành động moderation do bot thực hiện
+      auditLog(interaction.guild, 'moderation.tempban', {
+        userId: targetUser.id,
+        username: targetUser.username,
+        reason,
+        durationLabel,
+        unbanAt: unbanAt.toISOString(),
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
+      });
 
       await interaction.reply({
         content: `✅ Đã ban tạm thời **${targetUser.tag}** (${targetUser.id}) trong **${durationLabel}**.\nGỡ ban lúc: <t:${Math.floor(unbanAt.getTime() / 1000)}:F>\nLý do: ${reason}`,

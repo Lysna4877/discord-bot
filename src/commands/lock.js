@@ -5,6 +5,7 @@ const {
   ChannelType,
 } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -56,6 +57,16 @@ module.exports = {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, {
           Connect: false,
         }, { reason });
+
+        auditLog(interaction.guild, 'channel.locked', {
+          channelId: channel.id,
+          channelName: channel.name,
+          channelType: 'voice',
+          reason,
+          executorId: interaction.user.id,
+          executorTag: interaction.user.tag,
+        });
+
         return interaction.reply({ content: `🔒 Đã khoá kênh voice **${channel.name}**. Lý do: ${reason}` });
       }
 
@@ -67,6 +78,15 @@ module.exports = {
         CreatePrivateThreads: false,
         AddReactions: false,
       }, { reason });
+
+      auditLog(interaction.guild, 'channel.locked', {
+        channelId: channel.id,
+        channelName: channel.name,
+        channelType: 'text',
+        reason,
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
+      });
 
       return interaction.reply({ content: `🔒 Đã khoá kênh **${channel}**. Lý do: ${reason}` });
     } catch (error) {

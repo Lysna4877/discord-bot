@@ -1,4 +1,5 @@
 const { getPending, remove } = require('./tempban-store');
+const { log: auditLog } = require('./audit');
 
 const timers = new Map(); // key: `${guildId}:${userId}`
 
@@ -11,9 +12,19 @@ async function unbanNow(client, entry) {
   timers.delete(k);
 
   try {
-    const guild = await client.guilds.fetch(entry.guildId);
+    const guild = await client.guilds.cache.get(entry.guildId) ?? await client.guilds.fetch(entry.guildId);
     await guild.members.unban(entry.userId, `Hết hạn tempban (${entry.durationLabel || 'tempban'})`);
     console.log(`[TEMPBAN] Đã tự gỡ ban ${entry.userTag || entry.userId} trong guild ${entry.guildId}.`);
+
+    // Audit: tự động gỡ ban khi hết hạn
+    auditLog(guild, 'moderation.tempban_expired', {
+      userId: entry.userId,
+      username: entry.userTag ?? null,
+      reason: entry.reason ?? null,
+      durationLabel: entry.durationLabel ?? null,
+      unbanAt: entry.unbanAt ? new Date(entry.unbanAt).toISOString() : null,
+      executorId: entry.moderatorId ?? null,
+    });
 
     // Thông báo vào kênh đã dùng lệnh (nếu còn)
     if (entry.channelId) {

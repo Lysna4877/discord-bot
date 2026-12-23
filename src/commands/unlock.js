@@ -5,6 +5,7 @@ const {
   ChannelType,
 } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -56,6 +57,16 @@ module.exports = {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, {
           Connect: null,
         }, { reason });
+
+        auditLog(interaction.guild, 'channel.unlocked', {
+          channelId: channel.id,
+          channelName: channel.name,
+          channelType: 'voice',
+          reason,
+          executorId: interaction.user.id,
+          executorTag: interaction.user.tag,
+        });
+
         return interaction.reply({ content: `🔓 Đã mở khoá kênh voice **${channel.name}**. Lý do: ${reason}` });
       }
 
@@ -67,7 +78,16 @@ module.exports = {
         AddReactions: null,
       }, { reason });
 
-      return interaction.reply({ content: `🔓 Đã mở khoá kênh **${channel}**. Lý do: ${reason}` });
+      auditLog(interaction.guild, 'channel.unlocked', {
+        channelId: channel.id,
+        channelName: channel.name,
+        channelType: 'text',
+        reason,
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
+      });
+
+      return interaction.reply({ content: `🔓 Đã mở khoá kênh **${channel.name}**. Lý do: ${reason}` });
     } catch (error) {
       console.error('Lỗi unlock:', error);
       return interaction.reply({ content: `Không thể mở khoá kênh: ${error.message}`, flags: MessageFlags.Ephemeral });

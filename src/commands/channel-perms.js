@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, ChannelType } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
+const { log: auditLog } = require('../utils/audit');
 
 const CHOICES = [
   { name: 'Cho phép (allow)', value: 'allow' },
@@ -42,12 +43,6 @@ const OPTION_META = {
   vad: 'Nhận dạng giọng nói (Voice Activity)',
 };
 
-function addChoiceOption(root, name) {
-  return root.addStringOption((opt) =>
-    opt.setName(name).setDescription(OPTION_META[name]).setRequired(false).addChoices(...CHOICES)
-  );
-}
-
 const data = new SlashCommandBuilder()
   .setName('channel-perms')
   .setDescription('Cài đặt permission cho role/@everyone hoặc user trên kênh text & voice (chỉ admin)')
@@ -61,12 +56,15 @@ const data = new SlashCommandBuilder()
   .addRoleOption((opt) =>
     opt.setName('role').setDescription('Role cần sửa permission (mặc định: @everyone)').setRequired(false)
   )
-  .addUserOption((opt) => opt.setName('member').setDescription('User cần sửa permission riêng (tuỳ chọn)').setRequired(false))
-  .setOptions((options) => {
-    for (const name of Object.keys(PERMISSION_MAP)) addChoiceOption(options, name);
-    return options;
-  })
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
+  .addUserOption((opt) => opt.setName('member').setDescription('User cần sửa permission riêng (tuỳ chọn)').setRequired(false));
+
+for (const name of Object.keys(PERMISSION_MAP)) {
+  data.addStringOption((opt) =>
+    opt.setName(name).setDescription(OPTION_META[name]).setRequired(false).addChoices(...CHOICES)
+  );
+}
+
+data.setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
 
 module.exports = {
   data,
@@ -145,6 +143,19 @@ module.exports = {
     try {
       await channel.permissionOverwrites.edit(target, perms, {
         reason: `Cài đặt permission bởi ${interaction.user.tag}`,
+      });
+
+      // Audit: thay đổi quyền kênh do bot thực hiện
+      auditLog(interaction.guild, 'channel.permissions_updated', {
+        channelId: channel.id,
+        channelName: channel.name,
+        channelType: channel.type === ChannelType.GuildVoice ? 'voice' : 'text',
+        targetName,
+        targetId: target.id,
+        targetIsUser: Boolean(targetUser),
+        applied,
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
       });
 
       const channelLabel = channel.type === ChannelType.GuildVoice ? `kênh voice **${channel.name}**` : `kênh **${channel.name}**`;

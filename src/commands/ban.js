@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
+const { log: auditLog } = require('../utils/audit');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -74,6 +75,16 @@ module.exports = {
       await interaction.guild.members.ban(targetUser.id, {
         deleteMessageSeconds: deleteDays * 24 * 60 * 60,
         reason: `${reason} | bởi ${interaction.user.tag}`,
+      });
+
+      // Audit: hành động moderation do bot thực hiện
+      auditLog(interaction.guild, 'moderation.ban', {
+        userId: targetUser.id,
+        username: targetUser.username,
+        reason,
+        deleteDays,
+        executorId: interaction.user.id,
+        executorTag: interaction.user.tag,
       });
 
       return interaction.reply({
