@@ -10,6 +10,7 @@ module.exports = {
 
     log(newMessage.guild, 'message.edited', {
       channelId: newMessage.channelId,
+      channelName: newMessage.channel?.name ?? null,
       messageId: newMessage.id,
       userId: newMessage.author?.id ?? null,
       username: newMessage.author?.username ?? null,

@@ -21,6 +21,7 @@ module.exports = {
 
     log(guild, 'message.bulk_deleted', {
       channelId: first.channelId,
+      channelName: messages.first()?.channel?.name ?? null,
       count: messages.size,
       messages: details,
     });

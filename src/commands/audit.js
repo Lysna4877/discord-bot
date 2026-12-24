@@ -1,4 +1,4 @@
-const fs = require('node:fs');
+﻿const fs = require('node:fs');
 const path = require('node:path');
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder } = require('discord.js');
 const { isPrivileged, botHasAdmin } = require('../utils/permissions');
@@ -37,22 +37,27 @@ module.exports = {
         )
     )
     .addIntegerOption((opt) =>
-      opt.setName('limit').setDescription('Số dòng gần nhất (1-50)').setMinValue(1).setMaxValue(50).setDefault(15).setRequired(false)
+      opt
+        .setName('limit')
+        .setDescription('Số dòng gần nhất (1-50, mặc định 15)')
+        .setMinValue(1)
+        .setMaxValue(50)
+        .setRequired(false)
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
   async execute(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
     if (!isPrivileged(interaction.member)) {
-      return interaction.reply({
+      return interaction.editReply({
         content: 'Bạn không có quyền dùng lệnh này (cần role admin được cấu hình hoặc quyền Administrator).',
-        flags: MessageFlags.Ephemeral,
       });
     }
 
     if (!botHasAdmin(interaction.guild)) {
-      return interaction.reply({
+      return interaction.editReply({
         content: 'Bot cần quyền **Administrator** trên server này. Hãy cấp quyền Administrator cho bot trước.',
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -60,9 +65,8 @@ module.exports = {
     const limit = interaction.options.getInteger('limit') ?? 15;
 
     if (!fs.existsSync(AUDIT_DIR)) {
-      return interaction.reply({
+      return interaction.editReply({
         content: 'Chưa có audit log nào (thư mục `data/audit/` chưa tồn tại).',
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -74,9 +78,8 @@ module.exports = {
       .reverse();
 
     if (files.length === 0) {
-      return interaction.reply({
+      return interaction.editReply({
         content: `Chưa có audit log nào cho server này (server: ${interaction.guild.name}).`,
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -106,9 +109,8 @@ module.exports = {
 
     const recent = matches.slice(-limit).reverse();
     if (recent.length === 0) {
-      return interaction.reply({
+      return interaction.editReply({
         content: `Không tìm thấy sự kiện ${eventFilter ? `"${EVENT_LABELS[eventFilter] ?? eventFilter}"` : 'nào'} trong 7 ngày gần nhất.`,
-        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -121,20 +123,21 @@ module.exports = {
     for (const m of recent) {
       const label = EVENT_LABELS[m.event] ?? m.event;
       const time = `<t:${Math.floor(new Date(m.ts).getTime() / 1000)}:R>`;
+      const channelLabel = formatChannel(interaction.guild, m);
 
       let desc;
       switch (m.event) {
         case 'message.deleted':
-          desc = `${m.username ?? m.userId} [kênh ${m.channelId}]` +
+          desc = `${m.username ?? m.userId} [kênh ${channelLabel}]` +
             (m.content ? `\n> ${(m.content ?? '').slice(0, 200)}` : '');
           break;
         case 'message.edited':
-          desc = `${m.username ?? m.userId} [kênh ${m.channelId}]` +
+          desc = `${m.username ?? m.userId} [kênh ${channelLabel}]` +
             (m.oldContent ? `\nTrước: ${(m.oldContent ?? '').slice(0, 150)}` : '') +
             (m.newContent ? `\nSau: ${(m.newContent ?? '').slice(0, 150)}` : '');
           break;
         case 'message.bulk_deleted':
-          desc = `Xóa ${m.count} tin nhắn [kênh ${m.channelId}]`;
+          desc = `Xóa ${m.count} tin nhắn [kênh ${channelLabel}]`;
           break;
         case 'user.renamed':
           desc = `${m.userId}: ${m.username?.from ?? '?'} → ${m.username?.to ?? '?'}`;
@@ -163,6 +166,20 @@ module.exports = {
       });
     }
 
-    return interaction.reply({ embeds: [embed] });
+    return interaction.editReply({ embeds: [embed] });
   },
 };
+
+/**
+ * Ưu tiên tên kênh đã lưu lúc ghi log; nếu log cũ chỉ có ID thì tra trong guild,
+ * rồi fallback về mention <#id> (Discord sẽ tự hiện "#ten-kenh" nếu kênh còn tồn tại).
+ */
+function formatChannel(guild, entry) {
+  if (entry.channelName) return `#${entry.channelName}`;
+  if (!entry.channelId) return 'không rõ';
+
+  const cached = guild.channels.cache.get(entry.channelId);
+  if (cached) return `#${cached.name}`;
+
+  return `<#${entry.channelId}>`;
+}

@@ -12,6 +12,7 @@ module.exports = {
 
     log(message.guild, 'message.deleted', {
       channelId: message.channelId,
+      channelName: message.channel?.name ?? null,
       messageId: message.id,
       userId: message.author?.id ?? null,
       username: message.author?.username ?? null,
